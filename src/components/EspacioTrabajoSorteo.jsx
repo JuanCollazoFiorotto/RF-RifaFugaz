@@ -9,10 +9,12 @@ export default function EspacioTrabajoSorteo({
   sorteo,
   organizadorId,
   isDemo,
+  esCarolina,
   tabActiva,
   setTabActiva,
   onVolver,
   onCambiarEstado,
+  onCambiarPlantillaFlyer,
   onAsignarNumeros,
   onCambiarEstadoPago,
   onLiberarNumero,
@@ -168,6 +170,8 @@ export default function EspacioTrabajoSorteo({
             sorteo={sorteo}
             organizadorId={organizadorId}
             isDemo={isDemo}
+            esCarolina={esCarolina}
+            onCambiarPlantillaFlyer={onCambiarPlantillaFlyer}
             onGuardarGanadores={onGuardarGanadores}
             onReiniciarResultados={onReiniciarResultados}
             onSubirComprobante={onSubirComprobante}

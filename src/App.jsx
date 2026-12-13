@@ -6,6 +6,7 @@ import {
   crearSorteo,
   clonarSorteo,
   actualizarEstadoSorteo,
+  actualizarPlantillaFlyer,
   eliminarSorteo,
   asignarNumeros,
   cambiarEstadoPagoNumero,
@@ -20,6 +21,7 @@ import ModalCrearSorteo from './components/ModalCrearSorteo';
 import EspacioTrabajoSorteo from './components/EspacioTrabajoSorteo';
 
 const DEMO_EMAIL = 'demo@rifafugaz.com';
+const CAROLINA_EMAIL = 'carolina@rifafugaz.com';
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -84,6 +86,7 @@ export default function App() {
   const user = session?.user || null;
   const userId = user?.id || null;
   const isDemo = user?.email?.toLowerCase() === DEMO_EMAIL;
+  const esCarolina = user?.email?.toLowerCase() === CAROLINA_EMAIL;
 
   // Cargar sorteos al iniciar sesión
   useEffect(() => {
@@ -141,7 +144,10 @@ export default function App() {
     if (isDemo && sorteos.some((s) => s.estado === 'ACTIVO')) {
       throw new Error('En Modo Prueba podés tener máximo 1 sorteo activo a la vez.');
     }
-    const creado = await crearSorteo(user.id, payload);
+    const creado = await crearSorteo(user.id, {
+      ...payload,
+      plantillaFlyer: esCarolina ? payload.plantillaFlyer || 'DEFAULT' : 'DEFAULT',
+    });
     setSorteos((prev) => [creado, ...prev]);
     setModalCrearAbierto(false);
     setSorteoActivoId(creado.id);
@@ -153,7 +159,10 @@ export default function App() {
   const handleClonarSorteo = async (sorteo) => {
     if (isDemo) return;
     try {
-      const clon = await clonarSorteo(user.id, sorteo);
+      const clon = await clonarSorteo(user.id, {
+        ...sorteo,
+        plantillaFlyer: esCarolina ? sorteo.plantillaFlyer || 'DEFAULT' : 'DEFAULT',
+      });
       setSorteos((prev) => [clon, ...prev]);
       mostrarToast('Sorteo duplicado con la grilla vacía');
     } catch (err) {
@@ -184,6 +193,20 @@ export default function App() {
       mostrarToast('Estado del sorteo actualizado');
     } catch (err) {
       mostrarToast(err?.message || 'Error al actualizar el estado', 'error');
+    }
+  };
+
+  // Cambiar plantilla de Flyer (exclusivo para Carolina)
+  const handleCambiarPlantillaFlyer = async (sorteoId, plantillaFlyer) => {
+    if (!esCarolina) return;
+    try {
+      await actualizarPlantillaFlyer(sorteoId, plantillaFlyer);
+      setSorteos((prev) =>
+        prev.map((s) => (s.id === sorteoId ? { ...s, plantillaFlyer } : s))
+      );
+      mostrarToast('Estilo de flyer actualizado');
+    } catch (err) {
+      mostrarToast(err?.message || 'Error al actualizar el estilo del flyer', 'error');
     }
   };
 
@@ -442,10 +465,12 @@ export default function App() {
           sorteo={sorteoActivo}
           organizadorId={user.id}
           isDemo={isDemo}
+          esCarolina={esCarolina}
           tabActiva={tabActiva}
           setTabActiva={setTabActiva}
           onVolver={() => setSorteoActivoId(null)}
           onCambiarEstado={handleCambiarEstado}
+          onCambiarPlantillaFlyer={handleCambiarPlantillaFlyer}
           onAsignarNumeros={handleAsignarNumeros}
           onCambiarEstadoPago={handleCambiarEstadoPago}
           onLiberarNumero={handleLiberarNumero}
@@ -460,6 +485,7 @@ export default function App() {
       {modalCrearAbierto && (
         <ModalCrearSorteo
           isDemo={isDemo}
+          esCarolina={esCarolina}
           onClose={() => setModalCrearAbierto(false)}
           onCrear={handleCrearSorteo}
         />

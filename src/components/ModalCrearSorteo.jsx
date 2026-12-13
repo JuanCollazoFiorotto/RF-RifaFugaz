@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, AlertCircle, Loader2 } from 'lucide-react';
 
-export default function ModalCrearSorteo({ isDemo, onClose, onCrear }) {
+export default function ModalCrearSorteo({ isDemo, esCarolina, onClose, onCrear }) {
   const [titulo, setTitulo] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [precioNumero, setPrecioNumero] = useState('2000');
@@ -9,6 +9,7 @@ export default function ModalCrearSorteo({ isDemo, onClose, onCrear }) {
   const [numeroFin, setNumeroFin] = useState(isDemo ? '50' : '100');
   const [aliasPago, setAliasPago] = useState('');
   const [whatsappContacto, setWhatsappContacto] = useState('');
+  const [plantillaFlyer, setPlantillaFlyer] = useState('DEFAULT');
   const [premios, setPremios] = useState(['', '']);
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
@@ -54,6 +55,7 @@ export default function ModalCrearSorteo({ isDemo, onClose, onCrear }) {
         numeroFin: fin,
         aliasPago: aliasPago.trim(),
         whatsappContacto: whatsappContacto.replace(/\D/g, ''),
+        plantillaFlyer: esCarolina ? plantillaFlyer : 'DEFAULT',
         premios: premiosLimpios,
       });
     } catch (err) {
@@ -223,6 +225,38 @@ export default function ModalCrearSorteo({ isDemo, onClose, onCrear }) {
               />
             </div>
           </div>
+
+          {esCarolina && (
+            <div>
+              <label className="block text-xs font-bold uppercase text-slate-500 mb-1.5">
+                Estilo de Flyer
+              </label>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setPlantillaFlyer('DEFAULT')}
+                  className={`py-2.5 px-3 rounded-xl border-2 text-xs font-bold transition cursor-pointer ${
+                    plantillaFlyer === 'DEFAULT'
+                      ? 'bg-slate-900 border-slate-900 text-white'
+                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  Estándar (Default)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPlantillaFlyer('SALAMIN_QUESO')}
+                  className={`py-2.5 px-3 rounded-xl border-2 text-xs font-bold transition cursor-pointer ${
+                    plantillaFlyer === 'SALAMIN_QUESO'
+                      ? 'bg-amber-900 border-amber-800 text-amber-50'
+                      : 'bg-white border-slate-200 text-slate-600 hover:bg-amber-50'
+                  }`}
+                >
+                  Salamín &amp; Queso
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="flex gap-3 pt-4">
             <button

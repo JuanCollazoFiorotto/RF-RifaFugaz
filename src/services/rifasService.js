@@ -47,6 +47,7 @@ export function mapearSorteoDesdeDB(row) {
     whatsappContacto: row.whatsapp_contacto || '',
     modoSorteo: row.modo_sorteo || 'QUINIELA',
     estado: row.estado || 'ACTIVO',
+    plantillaFlyer: row.plantilla_flyer || 'DEFAULT',
     comprobanteLoteriaUrl: row.comprobante_loteria_url || null,
     createdAt: row.created_at,
     premios,
@@ -87,6 +88,7 @@ export async function crearSorteo(organizadorId, payload) {
       whatsapp_contacto: payload.whatsappContacto || null,
       modo_sorteo: payload.modoSorteo || 'QUINIELA',
       estado: 'ACTIVO',
+      plantilla_flyer: payload.plantillaFlyer || 'DEFAULT',
       comprobante_loteria_url: null,
     })
     .select()
@@ -126,6 +128,7 @@ export async function clonarSorteo(organizadorId, sorteo) {
     numeroFin: sorteo.numeroFin,
     aliasPago: sorteo.aliasPago,
     whatsappContacto: sorteo.whatsappContacto,
+    plantillaFlyer: sorteo.plantillaFlyer || 'DEFAULT',
     premios: sorteo.premios.map((p) => ({
       orden: p.orden,
       descripcion: p.descripcion,
@@ -139,6 +142,18 @@ export async function actualizarEstadoSorteo(sorteoId, nuevoEstado) {
     .update({ estado: nuevoEstado })
     .eq('id', sorteoId)
     .select()
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function actualizarPlantillaFlyer(sorteoId, plantillaFlyer) {
+  const { data, error } = await supabase
+    .from('sorteos')
+    .update({ plantilla_flyer: plantillaFlyer })
+    .eq('id', sorteoId)
+    .select('id, plantilla_flyer')
     .single();
 
   if (error) throw error;

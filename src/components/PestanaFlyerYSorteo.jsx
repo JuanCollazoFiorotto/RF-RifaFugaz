@@ -15,18 +15,28 @@ import {
   formatearNumero,
   obtenerIndiceAleatorioSeguro,
 } from '../utils/formatters';
-import { generarYDescargarFlyerPNG } from '../utils/flyerCanvas';
+import {
+  generarYDescargarFlyerPNG,
+  PLANTILLA_DEFAULT,
+  PLANTILLA_SALAMIN_QUESO,
+  SALAMIN_TEMPLATE_PATH,
+} from '../utils/flyerCanvas';
 
 export default function PestanaFlyerYSorteo({
   sorteo,
   organizadorId,
   isDemo,
+  esCarolina,
+  onCambiarPlantillaFlyer,
   onGuardarGanadores,
   onReiniciarResultados,
   onSubirComprobante,
   mostrarToast,
 }) {
   const [modoActivo, setModoActivo] = useState('FLYER'); // 'FLYER' | 'BOLILLERO' | 'QUINIELA'
+  const [cambiandoPlantilla, setCambiandoPlantilla] = useState(false);
+  const [descargandoFlyer, setDescargandoFlyer] = useState(false);
+  const [fondoSalaminError, setFondoSalaminError] = useState(false);
 
   // Estados Bolillero
   const [incluirReservadosBolillero, setIncluirReservadosBolillero] = useState(false);
@@ -66,6 +76,49 @@ export default function PestanaFlyerYSorteo({
     () => new Set(sorteo.numerosAsignados.map((n) => n.numero)),
     [sorteo.numerosAsignados]
   );
+
+  const plantillaActiva = esCarolina
+    ? sorteo.plantillaFlyer || PLANTILLA_DEFAULT
+    : PLANTILLA_DEFAULT;
+
+  const esPlantillaSalamin = plantillaActiva === PLANTILLA_SALAMIN_QUESO && !fondoSalaminError;
+
+  const totalNumeros = sorteo.numeroFin - sorteo.numeroInicio + 1;
+  const libresCount = totalNumeros - ocupadosSet.size;
+  const colsNum = totalNumeros <= 50 ? 5 : 10;
+  const colsPreview = colsNum === 5 ? 'grid-cols-5' : 'grid-cols-10';
+  const rowsPreview = Math.ceil(Math.min(100, totalNumeros) / colsNum);
+  const cellHeightClass = rowsPreview > 6 ? 'h-4' : 'h-6';
+
+  const handleSeleccionarPlantilla = async (nuevaPlantilla) => {
+    if (!esCarolina || cambiandoPlantilla || nuevaPlantilla === plantillaActiva) return;
+    setCambiandoPlantilla(true);
+    try {
+      await onCambiarPlantillaFlyer(sorteo.id, nuevaPlantilla);
+    } finally {
+      setCambiandoPlantilla(false);
+    }
+  };
+
+  const handleDescargarFlyer = async () => {
+    if (descargandoFlyer) return;
+    setDescargandoFlyer(true);
+    try {
+      const { usadaFallback } = await generarYDescargarFlyerPNG({
+        ...sorteo,
+        plantillaFlyer: plantillaActiva,
+      });
+      if (usadaFallback) {
+        mostrarToast('No se encontró el fondo personalizado; se descargó el flyer estándar', 'info');
+      } else {
+        mostrarToast('Flyer PNG descargado');
+      }
+    } catch {
+      mostrarToast('No se pudo generar el Flyer PNG', 'error');
+    } finally {
+      setDescargandoFlyer(false);
+    }
+  };
 
   // Ganadores publicados en BD (premios con numero_ganador != null)
   const ganadoresPublicados = useMemo(() => {
@@ -352,79 +405,220 @@ export default function PestanaFlyerYSorteo({
 
       {/* SUB-SECCIÓN A: FLYER PNG */}
       {modoActivo === 'FLYER' && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h3 className="font-bold text-slate-900">Flyer Estándar Actualizado</h3>
+              <h3 className="font-bold text-slate-900">
+                {esPlantillaSalamin
+                  ? 'Flyer Salamín & Queso Actualizado'
+                  : 'Flyer Estándar Actualizado'}
+              </h3>
               <p className="text-xs text-slate-500">
                 Formato 1080×1920 listo para estados de WhatsApp/Instagram (sin nombres para
                 privacidad).
               </p>
             </div>
             <button
-              onClick={() => {
-                generarYDescargarFlyerPNG(sorteo);
-                mostrarToast('Flyer PNG descargado');
-              }}
-              className="inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm px-5 py-3 rounded-xl shadow-sm cursor-pointer"
+              onClick={handleDescargarFlyer}
+              disabled={descargandoFlyer}
+              className="inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-bold text-sm px-5 py-3 rounded-xl shadow-sm cursor-pointer"
             >
-              <Download className="w-4 h-4" /> Descargar Flyer PNG
+              {descargandoFlyer ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" /> Generando...
+                </>
+              ) : (
+                <>
+                  <Download className="w-4 h-4" /> Descargar Flyer PNG
+                </>
+              )}
             </button>
           </div>
 
-          {/* Vista Previa Compacta */}
-          <div className="max-w-sm mx-auto rounded-2xl overflow-hidden border border-slate-200 shadow-sm bg-slate-50">
-            <div className="bg-slate-900 text-white p-4 text-center border-t-4 border-emerald-500">
-              <div className="text-[10px] font-bold tracking-wider text-emerald-400 uppercase">
-                Grilla Actualizada
+          {/* Selector exclusivo para Carolina */}
+          {esCarolina && (
+            <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div>
+                <span className="block text-xs font-bold text-amber-950">
+                  Estilo de Flyer para este sorteo
+                </span>
+                <span className="text-[11px] text-amber-800">
+                  La elección queda guardada únicamente para este sorteo.
+                </span>
               </div>
-              <div className="font-extrabold text-lg mt-0.5">{sorteo.titulo}</div>
-              <div className="inline-block bg-emerald-500 text-slate-950 font-extrabold text-xs px-3 py-1 rounded-full mt-2">
-                {formatearMoneda(sorteo.precioNumero)} el número
-              </div>
-              <div className="mt-2.5 space-y-0.5 text-[11px] text-slate-300">
-                {sorteo.premios.map((p) => (
-                  <div key={p.id || p.orden}>
-                    {p.orden}º Premio: {p.descripcion}
-                  </div>
-                ))}
+              <div className="flex bg-white p-1 rounded-xl border border-amber-200 shrink-0">
+                <button
+                  type="button"
+                  disabled={cambiandoPlantilla}
+                  onClick={() => handleSeleccionarPlantilla(PLANTILLA_DEFAULT)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                    plantillaActiva === PLANTILLA_DEFAULT
+                      ? 'bg-slate-900 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Estándar (Default)
+                </button>
+                <button
+                  type="button"
+                  disabled={cambiandoPlantilla}
+                  onClick={() => handleSeleccionarPlantilla(PLANTILLA_SALAMIN_QUESO)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                    plantillaActiva === PLANTILLA_SALAMIN_QUESO
+                      ? 'bg-amber-900 text-amber-50 shadow-xs'
+                      : 'text-slate-600 hover:text-amber-900'
+                  }`}
+                >
+                  Salamín &amp; Queso
+                </button>
               </div>
             </div>
+          )}
 
-            <div className="p-3">
-              <div className="grid grid-cols-10 gap-1">
-                {Array.from(
-                  { length: Math.min(100, sorteo.numeroFin - sorteo.numeroInicio + 1) },
-                  (_, i) => {
+          {/* Vista Previa Compacta */}
+          {esPlantillaSalamin ? (
+            <div className="max-w-sm mx-auto rounded-2xl overflow-hidden border border-amber-900/30 shadow-md relative aspect-[9/16] bg-amber-950 select-none">
+              <img
+                src={SALAMIN_TEMPLATE_PATH}
+                alt="Plantilla Salamín y Queso"
+                onError={() => setFondoSalaminError(true)}
+                className="absolute inset-0 w-full h-full object-cover"
+              />
+
+              {/* Cartel superior (~Y 6.3%..21.1%) */}
+              <div
+                className="absolute left-[16%] right-[16%] flex flex-col items-center justify-center text-center px-2"
+                style={{ top: '6.8%', height: '14%' }}
+              >
+                <div className="font-extrabold text-[13px] text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] leading-tight truncate max-w-full">
+                  {sorteo.titulo}
+                </div>
+                <div className="inline-block bg-emerald-500 text-slate-950 font-extrabold text-[10px] px-2.5 py-0.5 rounded-full mt-1 shadow-xs">
+                  Valor: {formatearMoneda(sorteo.precioNumero)} c/u
+                </div>
+                <div className="mt-1 space-y-0.5 text-[9px] font-semibold text-amber-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] max-w-full">
+                  {sorteo.premios.slice(0, 3).map((p) => (
+                    <div key={p.id || p.orden} className="truncate">
+                      {p.orden}º Premio: {p.descripcion}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Zona central sobre tablero claro (~X 12%..88%, ~Y 44.3%..80.5% debajo del broche) */}
+              <div
+                className="absolute left-[12.5%] right-[12.5%] flex flex-col justify-between py-1"
+                style={{ top: '44.4%', bottom: '19.5%' }}
+              >
+                <div className="flex items-center justify-center gap-3 text-[8px] font-bold text-slate-800 mb-1">
+                  <span className="flex items-center gap-1">
+                    <span className="w-2.5 h-2.5 rounded-[2px] bg-white border border-slate-400 inline-block" />
+                    Disponible
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <span className="w-2.5 h-2.5 rounded-[2px] bg-slate-700 inline-block" />
+                    Ocupado / Vendido
+                  </span>
+                </div>
+
+                <div className={`grid ${colsPreview} gap-0.5 my-auto`}>
+                  {Array.from({ length: Math.min(100, totalNumeros) }, (_, i) => {
                     const num = sorteo.numeroInicio + i;
                     const ocupado = ocupadosSet.has(num);
                     return (
                       <div
                         key={num}
-                        className={`aspect-square rounded flex items-center justify-center text-[9px] font-bold ${
+                        className={`${cellHeightClass} rounded-[3px] flex items-center justify-center text-[7px] font-bold ${
                           ocupado
-                            ? 'bg-slate-700 text-slate-400 line-through decoration-red-400'
-                            : 'bg-white border border-slate-200 text-slate-800'
+                            ? 'bg-slate-700 text-slate-400 line-through decoration-red-500'
+                            : 'bg-white border border-slate-300 text-slate-900'
                         }`}
                       >
                         {formatearNumero(num, sorteo.numeroFin)}
                       </div>
                     );
-                  }
+                  })}
+                </div>
+              </div>
+
+              {/* Cartel inferior (~Y 84.6%..93%) */}
+              <div
+                className="absolute left-[24%] right-[24%] flex flex-col items-center justify-center text-center px-1"
+                style={{ top: '84.8%', height: '8.2%' }}
+              >
+                <div className="font-bold text-[9px] text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] truncate max-w-full">
+                  {sorteo.aliasPago ? `Alias: ${sorteo.aliasPago}` : 'Consultá por medios de pago'}
+                </div>
+                <div className="text-[8px] font-semibold text-amber-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] truncate max-w-full">
+                  {sorteo.whatsappContacto
+                    ? `WhatsApp: ${sorteo.whatsappContacto}`
+                    : 'Enviá tu comprobante'}
+                </div>
+                <div className="text-[7.5px] font-bold text-emerald-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] truncate max-w-full">
+                  Quedan {libresCount} de {totalNumeros} disponibles
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="max-w-sm mx-auto rounded-2xl overflow-hidden border border-slate-200 shadow-sm bg-slate-50">
+              <div className="bg-slate-900 text-white p-4 text-center border-t-4 border-emerald-500">
+                <div className="text-[10px] font-bold tracking-wider text-emerald-400 uppercase">
+                  Grilla Actualizada
+                </div>
+                <div className="font-extrabold text-lg mt-0.5">{sorteo.titulo}</div>
+                <div className="inline-block bg-emerald-500 text-slate-950 font-extrabold text-xs px-3 py-1 rounded-full mt-2">
+                  {formatearMoneda(sorteo.precioNumero)} el número
+                </div>
+                <div className="mt-2.5 space-y-0.5 text-[11px] text-slate-300">
+                  {sorteo.premios.map((p) => (
+                    <div key={p.id || p.orden}>
+                      {p.orden}º Premio: {p.descripcion}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="p-3">
+                <div className="grid grid-cols-10 gap-1">
+                  {Array.from(
+                    { length: Math.min(100, totalNumeros) },
+                    (_, i) => {
+                      const num = sorteo.numeroInicio + i;
+                      const ocupado = ocupadosSet.has(num);
+                      return (
+                        <div
+                          key={num}
+                          className={`aspect-square rounded flex items-center justify-center text-[9px] font-bold ${
+                            ocupado
+                              ? 'bg-slate-700 text-slate-400 line-through decoration-red-400'
+                              : 'bg-white border border-slate-200 text-slate-800'
+                          }`}
+                        >
+                          {formatearNumero(num, sorteo.numeroFin)}
+                        </div>
+                      );
+                    }
+                  )}
+                </div>
+                {totalNumeros > 100 && (
+                  <p className="text-[10px] text-center text-slate-400 mt-2">
+                    (La descarga PNG incluye todos los números completos)
+                  </p>
                 )}
               </div>
-              {sorteo.numeroFin - sorteo.numeroInicio + 1 > 100 && (
-                <p className="text-[10px] text-center text-slate-400 mt-2">
-                  (La descarga PNG incluye todos los números completos)
-                </p>
-              )}
-            </div>
 
-            <div className="bg-slate-200/80 p-3 text-center text-[11px] text-slate-700">
-              {sorteo.aliasPago && <div className="font-bold">Alias: {sorteo.aliasPago}</div>}
-              {sorteo.whatsappContacto && <div>WhatsApp: {sorteo.whatsappContacto}</div>}
+              <div className="bg-slate-200/80 p-3 text-center text-[11px] text-slate-700">
+                {sorteo.aliasPago && <div className="font-bold">Alias: {sorteo.aliasPago}</div>}
+                {sorteo.whatsappContacto && <div>WhatsApp: {sorteo.whatsappContacto}</div>}
+              </div>
             </div>
-          </div>
+          )}
+
+          {esPlantillaSalamin && totalNumeros > 100 && (
+            <p className="text-[11px] text-center text-slate-400">
+              (La descarga PNG incluye todos los números completos)
+            </p>
+          )}
         </div>
       )}
 
